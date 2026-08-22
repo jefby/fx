@@ -189,15 +189,36 @@ class Handler(BaseHTTPRequestHandler):
                     continue
                 if t.get("type") == "function" and "function" not in t:
                     fn = {k: t[k] for k in ("name", "description", "parameters") if k in t}
-                    # fx 的工具常缺 parameters; 缺失时 llama.cpp 约束文法失效,
-                    # 模型会生成空 <tool_call> 导致 500, 补一个空对象 schema
+                    # fx 把参数 schema 放在 "inputSchema" 字段 (见 fx 源码
+                    # src/core/tooling/gateway_schema.zig writeFunctionSchemaOpen),
+                    # OpenAI 格式叫 "parameters", 必须改名, 否则 llama.cpp 约束
+                    # 文法为空 -> 模型只能生成空 <tool_call>
+                    if "inputSchema" in t:
+                        fn["parameters"] = t["inputSchema"]
                     fn.setdefault("parameters", {"type": "object", "properties": {}, "required": []})
                     nt.append({"type": "function", "function": fn})
                 elif t.get("type") == "function":
                     nt.append(t)
             obj["tools"] = nt
         if "toolChoice" in obj and "tool_choice" not in obj:
-            obj["tool_choice"] = obj.pop("toolChoice")
+            tc = obj.pop("toolChoice")
+            # llama-server 只接受字符串; fx 可能发对象(如 {type:auto,...})
+            obj["tool_choice"] = tc if isinstance(tc, str) else "auto"
+        # Qwen 等模板只允许一条 system 且必须在最前;
+        # fx 会发多条散落 system, 合并为一条放到开头
+        msgs = obj.get("messages")
+        if isinstance(msgs, list):
+            systems = [m for m in msgs if m.get("role") == "system"]
+            if systems:
+                merged = []
+                for m in systems:
+                    c = m.get("content")
+                    if isinstance(c, list):
+                        c = "\n".join(p.get("text", "") for p in c if isinstance(p, dict))
+                    if c:
+                        merged.append(c)
+                first = {"role": "system", "content": "\n\n".join(merged)}
+                obj["messages"] = [first] + [m for m in msgs if m.get("role") != "system"]
         obj.setdefault("stream", True)   # fx 总是按流解析
         payload = json.dumps(obj, ensure_ascii=False).encode()
         if "/chat/completions" in self.path:
