@@ -750,6 +750,7 @@ pub const ModelListSnapshot = struct {
             .gateway => "gateway",
             .codex => model_provider.label(.codex),
             .grok => model_provider.label(.grok),
+            .llama_compat => model_provider.label(.llama_compat),
         };
     }
 

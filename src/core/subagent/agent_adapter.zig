@@ -40,12 +40,15 @@ pub const ProviderRoutes = struct {
     gateway: ProviderRoute,
     codex: ProviderRoute,
     grok: ProviderRoute,
+    /// 未配置时与 gateway 共用同一路由。
+    llama_compat: ?ProviderRoute = null,
 
     pub fn select(self: ProviderRoutes, provider: model_provider.ProviderId) ProviderRoute {
         return switch (provider) {
             .gateway => self.gateway,
             .codex => self.codex,
             .grok => self.grok,
+            .llama_compat => self.llama_compat orelse self.gateway,
         };
     }
 };

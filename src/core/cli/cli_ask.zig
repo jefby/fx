@@ -1061,6 +1061,7 @@ const AskContext = struct {
             .gateway => self.cfg.permission_reviewer_provider,
             .codex => self.cfg.codex_permission_reviewer_provider,
             .grok => self.cfg.grok_permission_reviewer_provider,
+            .llama_compat => null,
         } orelse
             return permission_auto_classifier.Classifier.disabled();
         return permission_auto_classifier.Classifier.withProvider(provider, .{
@@ -1079,6 +1080,8 @@ const AskContext = struct {
             .gateway => self.cfg.gateway_provider.agent_stream,
             .codex => self.cfg.codex_agent_stream orelse agent_stream_provider.unavailable_provider,
             .grok => self.cfg.grok_agent_stream orelse agent_stream_provider.unavailable_provider,
+            // llama_compat 的流提供者由 builtins.providers 统一路由
+            .llama_compat => @import("../../builtins/providers.zig").agentStream(.llama_compat),
         };
     }
 
@@ -2028,6 +2031,7 @@ fn selectModelCatalog(
         .gateway => gateway,
         .codex => codex,
         .grok => grok,
+        .llama_compat => null, // 本地模型目录由外部管理
     };
 }
 

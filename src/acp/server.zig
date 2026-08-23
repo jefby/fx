@@ -371,6 +371,7 @@ pub fn streamProviderFor(
             @import("../core/agent/stream_provider.zig").unavailable_provider,
         .grok => state.cfg.grok_agent_stream orelse
             @import("../core/agent/stream_provider.zig").unavailable_provider,
+        .llama_compat => @import("../builtins/providers.zig").agentStream(.llama_compat),
     };
 }
 
@@ -382,6 +383,7 @@ pub fn catalogProviderFor(
         .gateway => state.cfg.gateway_provider.model_catalog,
         .codex => state.cfg.codex_model_catalog,
         .grok => state.cfg.grok_model_catalog,
+        .llama_compat => null, // 本地模型目录由外部管理
     };
 }
 
@@ -1711,7 +1713,7 @@ fn handleSetConfigOption(state: *ServerState, alloc: Allocator, msg: *jsonrpc.Me
                 try config_runtime.loadMergedSettings(alloc, state.workspace_root);
             defer settings.deinit(alloc);
             const saved_model = switch (target) {
-                .gateway => settings.model,
+                .gateway, .llama_compat => settings.model,
                 .codex => settings.codex_model,
                 .grok => settings.grok_model,
             };

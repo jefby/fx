@@ -68,13 +68,12 @@ pub fn readLineAt(
 
 pub fn readFirstGeneration(alloc: Allocator, file: std.Io.File) !Identifier {
     const length = try file.length(io_mod.getIo());
-    const first = try readLineAt(alloc, file, 0, length) orelse
+    const first = try readLineAt(alloc, file, 0, length) orelse {
         return error.InvalidSessionFormat;
+    };
     defer alloc.free(first.bytes);
-    var envelope = session_event.decodeFrame(alloc, first.bytes) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.UnsupportedEventSchema => return error.UnsupportedSessionSchema,
-        else => return error.InvalidSessionFormat,
+    var envelope = session_event.decodeFrame(alloc, first.bytes) catch {
+        return error.InvalidSessionFormat;
     };
     defer envelope.deinit(alloc);
     if (envelope.seq != 1 or envelope.kind() != .session_started) {

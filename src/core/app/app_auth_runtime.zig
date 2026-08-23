@@ -79,7 +79,7 @@ pub fn Runtime(comptime App: type) type {
                 const required_source: credentials.Source = switch (provider) {
                     .codex => .chatgpt_subscription,
                     .grok => .grok_subscription,
-                    .gateway => app.auth.credentialSource() orelse .fx_login,
+                    .gateway, .llama_compat => app.auth.credentialSource() orelse .fx_login,
                 };
                 const route_change = app.auth.selectForProvider(app.alloc, provider) catch |err| switch (err) {
                     error.OutOfMemory => return err,
@@ -917,7 +917,7 @@ pub fn Runtime(comptime App: type) type {
             };
             defer settings.deinit(app.alloc);
             const saved_model = switch (target) {
-                .gateway => settings.model,
+                .gateway, .llama_compat => settings.model,
                 .codex => settings.codex_model,
                 .grok => settings.grok_model,
             };

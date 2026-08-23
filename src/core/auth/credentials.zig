@@ -291,7 +291,7 @@ pub fn resolveForProvider(
             };
             return .{ .credential = credential };
         },
-        .gateway => {},
+        .gateway, .llama_compat => {},
     }
     return resolvePreferring(
         alloc,

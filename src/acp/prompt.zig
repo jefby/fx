@@ -248,6 +248,7 @@ const AcpContext = struct {
                 .gateway => self.state.cfg.permission_reviewer_provider,
                 .codex => self.state.cfg.codex_permission_reviewer_provider,
                 .grok => self.state.cfg.grok_permission_reviewer_provider,
+                .llama_compat => null, // 本地模型无需 gateway 权限审查器
             },
             .auto_classifier = self.auto_classifier,
             .subagent_host = self.state.subagent_host,

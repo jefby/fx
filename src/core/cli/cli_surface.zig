@@ -694,6 +694,7 @@ fn activateProviderSelection(
             .gateway => "Gateway is already selected.\n",
             .codex => "Codex is already selected.\n",
             .grok => "Grok is already selected.\n",
+            .llama_compat => "Llama Server is already selected.\n",
         });
         return true;
     }
@@ -740,7 +741,7 @@ fn activateProviderSelection(
             switch (target) {
                 .codex => "Codex credential is unavailable",
                 .grok => "Grok credential is unavailable",
-                .gateway => "configure a Gateway credential first",
+                .gateway, .llama_compat => "configure a Gateway credential first",
             },
         );
         return false;
@@ -754,7 +755,7 @@ fn activateProviderSelection(
             try writeProviderActivationError(alloc, deps, caller, "Grok model catalog is unavailable");
             return false;
         },
-        .gateway => cfg.gateway_provider.model_catalog,
+        .gateway, .llama_compat => cfg.gateway_provider.model_catalog,
     };
     const fetch_result = model_catalog.fetchWithPublicFallback(catalog_provider, alloc, .{
         .access = credentials.catalogAccessAt(credential.*, io_mod.milliTimestamp()),
@@ -777,7 +778,7 @@ fn activateProviderSelection(
     };
     defer model_catalog.freeModelCatalog(alloc, &loaded.catalog);
     const saved_model = switch (target) {
-        .gateway => settings.model,
+        .gateway, .llama_compat => settings.model,
         .codex => settings.codex_model,
         .grok => settings.grok_model,
     };
@@ -786,7 +787,7 @@ fn activateProviderSelection(
         return false;
     };
     var attempt = config_runtime.attemptUserPreferences(alloc, switch (target) {
-        .gateway => .{ .provider = target, .model = selected_model },
+        .gateway, .llama_compat => .{ .provider = target, .model = selected_model },
         .codex => .{ .provider = target, .codex_model = selected_model },
         .grok => .{ .provider = target, .grok_model = selected_model },
     });
@@ -802,13 +803,14 @@ fn activateProviderSelection(
     if (performed_login) |provider| switch (provider) {
         .codex => try writeStdout(deps, "Signed in with Codex.\n"),
         .grok => try writeStdout(deps, "Signed in with Grok.\n"),
-        .gateway => unreachable,
+        .gateway, .llama_compat => unreachable,
     };
     if (caller == .provider_command) {
         try writeStdout(deps, switch (target) {
             .gateway => "Provider set to Gateway.\n",
             .codex => "Provider set to Codex.\n",
             .grok => "Provider set to Grok.\n",
+            .llama_compat => "Provider set to Llama Server.\n",
         });
     }
     return true;
@@ -1177,7 +1179,8 @@ fn runNonInteractiveWithDeps(
                     try writeStderr(deps, "fx models: Grok model catalog is unavailable\n");
                     return .handled_failure;
                 },
-                .gateway => cfg.gateway_provider.cli_model_catalog,
+                // llama_compat: 模型目录由外部管理, 直接走 gateway 的目录通道
+                .gateway, .llama_compat => cfg.gateway_provider.cli_model_catalog,
             };
             const loaded = switch (catalog_provider.fetch(alloc, .{
                 .access = catalog_access,
