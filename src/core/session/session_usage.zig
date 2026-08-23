@@ -12,14 +12,14 @@ const Allocator = std.mem.Allocator;
 const Sha256 = std.crypto.hash.sha2.Sha256;
 
 const max_models: usize = 32;
-const max_pending_generations: usize = 16;
+const max_pending_generations: usize = 128;
 const max_publication_backlog: usize = 16;
 const max_usage_incidents: usize = 16;
 const max_model_bytes: usize = 1024;
 const max_origin_bytes: usize = 2048;
 const max_team_bytes: usize = 255;
 const max_identifier_bytes: usize = 8 * 1024;
-const max_active_invocations: usize = 64;
+const max_active_invocations: usize = 128;
 const shutdown_reconciliation_budget_ms: usize = 250;
 pub const max_snapshot_bytes: usize = 256 * 1024;
 
