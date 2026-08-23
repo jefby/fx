@@ -81,6 +81,14 @@ command -v fx    # ~/.local/bin/fx
 cp local-scripts/* ~/scripts/    # 或放任意目录, 保持两个文件同目录即可
 ```
 
+**预编译二进制**：`prebuilt/fx-linux-x86_64` 是已包含 llama_compat 提供者的
+fx 构建（Zig 0.16.0 ReleaseSafe，linux x86_64），无需自行编译：
+
+```bash
+cp prebuilt/fx-linux-x86_64 ~/.local/bin/fx
+chmod +x ~/.local/bin/fx
+```
+
 ## 五、使用方法
 
 ```bash
