@@ -31,10 +31,24 @@ export FX_MODEL="${FX_MODEL:-qwen3.5-9b}"
 # 会把本地请求发给 7897 的 Clash (若未运行则 ConnectionRefused 无限重试)。
 unset https_proxy http_proxy all_proxy HTTPS_PROXY HTTP_PROXY ALL_PROXY
 
+# 启动适配代理 (原生模式也需要: fx 的辅助请求仍发 gateway prompt 格式)
+if ! ss -ltn 2>/dev/null | grep -q ":$PROXY_PORT "; then
+    pkill -9 -f fx_llama_proxy.py 2>/dev/null || true
+    sleep 1
+    nohup setsid python3 "$PROXY_SCRIPT" 8080 $PROXY_PORT > "$PROXY_LOG" 2>&1 < /dev/null &
+    for _ in $(seq 1 20); do
+        ss -ltn 2>/dev/null | grep -q ":$PROXY_PORT " && break
+        sleep 0.5
+    done
+fi
+ss -ltn 2>/dev/null | grep -q ":$PROXY_PORT " \
+    && echo "[OK] 适配代理 :$PROXY_PORT -> :8080" \
+    || { echo "[ERROR] 代理启动失败:"; tail -5 "$PROXY_LOG"; exit 1; }
+
 if [ -x "$NATIVE_FX" ]; then
-    # 方式 A: 原生直连
-    export FX_GATEWAY_CHAT_URL="http://127.0.0.1:8080/v1/chat/completions"
-    echo "[OK] fx 原生直连模式: $NATIVE_FX -> :8080"
+    # 方式 A: 原生二进制 + 代理
+    export FX_GATEWAY_CHAT_URL="http://127.0.0.1:$PROXY_PORT/v1/chat/completions"
+    echo "[OK] fx 原生模式: $NATIVE_FX -> 代理:$PROXY_PORT -> :8080"
     exec "$NATIVE_FX" "$@"
 fi
 

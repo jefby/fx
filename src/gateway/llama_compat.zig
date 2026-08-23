@@ -109,8 +109,9 @@ fn buildRequest(
         try std.json.Stringify.value(request.tool_choice.label(), .{}, w);
     }
 
-    // 非流式: 一次性读取完整响应, 简单可靠
-    try w.writeAll(",\"stream\":false");
+    // 非流式: 一次性读取完整响应, 简单可靠。
+    // fx_native 标记告知前置适配代理保持非流式 (官方 fx 则会被强制 stream=true)
+    try w.writeAll(",\"stream\":false,\"fx_native\":true");
     if (request.max_output_tokens) |limit| {
         try w.print(",\"max_tokens\":{d}", .{limit});
     }

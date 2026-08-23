@@ -1608,6 +1608,13 @@ const App = struct {
                 else
                     null,
             },
+            .llama_compat = .{
+                .agent_stream_provider = if (comptime host_target.is_wasm)
+                    agent_stream_provider.unavailable_provider
+                else
+                    builtin_providers.agentStream(.llama_compat),
+                .permission_reviewer_provider = null,
+            },
         };
     }
 

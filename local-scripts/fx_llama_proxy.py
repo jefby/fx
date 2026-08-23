@@ -219,7 +219,13 @@ class Handler(BaseHTTPRequestHandler):
                         merged.append(c)
                 first = {"role": "system", "content": "\n\n".join(merged)}
                 obj["messages"] = [first] + [m for m in msgs if m.get("role") != "system"]
-        obj.setdefault("stream", True)   # fx 总是按流解析
+        is_native = bool(obj.pop("fx_native", None))
+        if is_native:
+            # 原生 zig 提供者: 自己按非流式 JSON 解析, 尊重其 stream 设置
+            pass
+        else:
+            # 官方 fx 不带 stream 字段但按 SSE 解析响应, 强制上游流式返回
+            obj.setdefault("stream", True)
         payload = json.dumps(obj, ensure_ascii=False).encode()
         if "/chat/completions" in self.path:
             open("/tmp/last_payload.json","wb").write(payload)
@@ -234,8 +240,18 @@ class Handler(BaseHTTPRequestHandler):
         ctype = resp.getheader("Content-Type") or ""
 
         if "event-stream" not in ctype:
-            # 非流式(如上游出错): 读全量转成 AI SDK 错误收尾
+            # 非流式响应
             data = resp.read()
+            if resp.status == 200 and is_native:
+                # 原生 zig 提供者的正常 JSON 响应: 原样透传
+                self.send_response(200)
+                self.send_header("Content-Type", ctype or "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                conn.close()
+                return
+            # 上游出错: 转成 AI SDK 错误收尾
             conv = ChatToAISDK()
             try:
                 err = json.loads(data)

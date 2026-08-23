@@ -1235,10 +1235,12 @@ fn parsePayload(alloc: Allocator, kind: Kind, value: std.json.Value) !Event {
             errdefer alloc.free(origin);
             const current = try dupeString(alloc, object, "workspace_root");
             errdefer alloc.free(current);
-            const preferences = try parsePreferences(
+            const preferences = parsePreferences(
                 alloc,
                 object.get("preferences") orelse return error.InvalidEventFrame,
-            );
+            ) catch |err| {
+                return err;
+            };
             errdefer {
                 var owned = preferences;
                 owned.deinit(alloc);

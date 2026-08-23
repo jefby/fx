@@ -2945,15 +2945,21 @@ fn validateLivePosition(
     if (!std.mem.eql(u8, &generation, &expected.log_generation)) {
         return error.InvalidSessionFormat;
     }
-    const actual = try loadAndValidateWatermark(
+    const actual = loadAndValidateWatermark(
         alloc,
         dir,
         session_id,
         generation,
         log,
-    );
-    if (!positionsEqual(actual, expected)) return error.InvalidSessionFormat;
-    return validateCommitPosition(alloc, dir, session_id, expected);
+    ) catch |err| {
+        return err;
+    };
+    if (!positionsEqual(actual, expected)) {
+        return error.InvalidSessionFormat;
+    }
+    return validateCommitPosition(alloc, dir, session_id, expected) catch |err| {
+        return err;
+    };
 }
 
 fn loadAndValidateWatermark(
