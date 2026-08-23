@@ -6,3 +6,4 @@
 *.woff2 binary
 *.zst binary
 *.gz binary
+prebuilt/* binary
