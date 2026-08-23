@@ -85,6 +85,7 @@ cp local-scripts/* ~/scripts/    # 或放任意目录, 保持两个文件同目�
 fx 构建（Zig 0.16.0 ReleaseSafe，linux x86_64），无需自行编译：
 
 ```bash
+xz -d -k prebuilt/fx-linux-x86_64.xz
 cp prebuilt/fx-linux-x86_64 ~/.local/bin/fx
 chmod +x ~/.local/bin/fx
 ```
