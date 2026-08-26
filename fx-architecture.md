@@ -128,8 +128,16 @@ pub const PermissionEngine = struct {
 | `xai_grok_models.zig` | xAI 模型目录 |
 | `xai_grok_permission_reviewer.zig` | xAI 权限审查 |
 | `web_search.zig` | 网络搜索功能 |
+| `web_search_types.zig` | 网络搜索类型 |
+| `generation_usage.zig` | 生成用量统计 |
+| `js_host_model_catalog.zig` | JS 主机模型目录 |
 | `js_host_stream_provider.zig` | JS 主机流式提供者 |
 | `host_stream_provider.zig` | 主机流式提供者 |
+| `responses_protocol.zig` | OpenAI Responses API 协议 |
+| `responses_permission_reviewer.zig` | Responses 权限审查 |
+| `vercel_protocol.zig` | Vercel gateway 协议 (原 gateway_json.zig) |
+| `vercel_model_policy.zig` | Vercel 模型策略 |
+| `vercel_failure_diagnostics.zig` | Vercel 失败诊断 (原 gateway_failure_diagnostics.zig) |
 
 ### 4. MCP 支持 (src/core/mcp/)
 
@@ -140,13 +148,20 @@ Model Context Protocol 完整实现:
 ├── protocol_negotiation.zig  # 协议协商
 ├── streamable_http.zig       # HTTP 流式协议
 ├── legacy_sse.zig            # SSE 协议
+├── legacy_http_sse.zig       # HTTP SSE 协议
+├── legacy_streamable_http.zig # 旧版流式 HTTP
 ├── stdio_dispatcher.zig      # STDIO 协议
 ├── tool_subscription.zig     # 工具订阅
 ├── tool_result.zig           # 工具结果处理
+├── mcp_contract.zig          # MCP 契约
 ├── mcp_auth.zig              # 认证管理
 ├── mcp_auth_store.zig        # 认证存储
 ├── mcp_json.zig              # JSON 序列化
+├── json_schema.zig           # JSON Schema
 ├── json_schema_resolver.zig  # JSON Schema 解析
+├── access_policy.zig         # 访问策略
+├── startup_admission.zig     # 启动准入
+├── elicitation.zig           # 需求澄清
 ├── feature_cache.zig         # 功能缓存
 └── health.zig                # 健康检查
 ```
@@ -162,6 +177,7 @@ src/tools/
 ├── web/            # Web 访问
 ├── terminal/       # 终端控制
 ├── skills/         # 技能加载
+├── capabilities/   # 能力发现 (natural language capability discovery)
 └── session/        # 会话管理
 ```
 
@@ -187,6 +203,18 @@ Agent Client Protocol JSON-RPC 2.0 服务器:
 ├── jsonrpc.zig       # JSON-RPC 实现
 └── server.zig        # ACP 服务器
 ```
+
+### 8. main 合并后新增子系统
+
+本次合并 `main` 引入的显著变化:
+
+- **认证/登录** (`src/core/auth/`): 新增 `login_flow.zig`、`browser_callback.zig`、`credential_authority.zig`、`oauth_session.zig`、`oauth_transport.zig`、`secret.zig`、`api_key_validator.zig`、`grok_session.zig`、`chatgpt_session.zig`，并重构签入 UI (右对齐订阅签入状态)。
+- **OpenAI Responses API** (`src/gateway/`): 新增 `responses_protocol.zig` 与 `responses_permission_reviewer.zig`；同时 `gateway_json.zig` → `vercel_protocol.zig`、`gateway_failure_diagnostics.zig` → `vercel_failure_diagnostics.zig`。
+- **能力发现** (`src/tools/capabilities/`): 新增 `capability_search.zig` 与 `src/core/shared/lexical_relevance.zig`，支持自然语言能力发现；`skill_search.zig` 用于技能检索。
+- **模型偏好** (`src/core/config/`): 新增 `model_preferences.zig`、`prompt_policy.zig`。
+- **工作区** (`src/core/workspace/`): 新增 `current_branch.zig` 与 `src/core/shared/self_exe.zig`。
+- **网关集合** (`src/core/gateway/`): 新增 `provider_set.zig`；tooling 层 `gateway_schema.zig` → `model_tool_schema.zig`、`tool_advertisement.zig` → `tool_projection.zig`。
+- **macOS 签名公证**: 新增 `scripts/sign-and-notarize-macos.sh`，配套 `scripts/tests/test_macos_signing.py`。
 
 ---
 
