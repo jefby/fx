@@ -108,10 +108,10 @@ class ChatToAISDK:
         reason = "tool-calls" if self.tools else "stop"
         fin = {"type": "finish", "finishReason": {"unified": reason, "raw": reason}}
         if usage:
-            fin["totalUsage"] = {
-                "inputTokens": usage.get("prompt_tokens", 0),
-                "outputTokens": usage.get("completion_tokens", 0),
-                "totalTokens": usage.get("total_tokens", 0),
+            # fx 只读 finish.usage.{inputTokens,outputTokens}.total (src/gateway/client.zig parseSseUsage)
+            fin["usage"] = {
+                "inputTokens": {"total": usage.get("prompt_tokens", 0)},
+                "outputTokens": {"total": usage.get("completion_tokens", 0)},
             }
         out.append(sse(fin))
         out.append(b"data: [DONE]\n\n")
