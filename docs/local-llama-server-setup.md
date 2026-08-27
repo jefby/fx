@@ -99,7 +99,7 @@ cp local-scripts/* ~/scripts/    # 或放任意目录, 保持两个文件同目�
 ```
 [OK] 适配代理已启动 :9921 -> :8080 (日志 /tmp/fx-proxy.log)
 [OK] fx 本地模式: model=Ornith-9b
-𝒇x v0.0.5 · Run /help for commands
+𝒇x v0.4.5 · Run /help for commands
 ```
 
 ## 六、故障排查

@@ -18,11 +18,13 @@
 │                    UI Layer                          │
 │  (src/ui/)                                           │
 │  - 终端渲染、事件循环、输入处理                       │
-│  - 审批界面、技能/模型/子代理管理界面                 │
+│  - 审批界面、全量会话、目录/技能界面                 │
 │  - full_transcript_screen.zig                       │
 │  - catalog_screen_layout.zig                        │
-│  - settings_screen.zig                              │
+│  - skills_screen.zig                                │
 │  - approval_screen.zig                              │
+│  - help/models/resume/settings 已内联化：上游       │
+│    inline-core-menus 重构后不再有独立 screen 文件    │
 └──────────────────────────────────────────────────────┘
                           ↓
 ┌──────────────────────────────────────────────────────┐
@@ -79,9 +81,15 @@
 |------|------|
 | `app_lifecycle.zig` | 应用生命周期管理 |
 | `provider_runtime.zig` | 模型提供者管理 |
-| `auth_runtime.zig` | 认证管理 |
-| `session_runtime.zig` | 会话状态管理 |
-| `workspace_runtime.zig` | 工作空间上下文 |
+| `app_auth_runtime.zig` | 认证管理 |
+| `app_session_runtime.zig` | 会话状态管理 |
+| `app_workspace_runtime.zig` | 工作空间上下文 |
+| `app_entry_runtime.zig` | 入口分发（含 FX_BENCH 路径） |
+| `app_runtime_setup.zig` | 运行时组装 |
+| `app_callbacks.zig` / `app_commands.zig` | 回调与命令 |
+| `app_mcp_runtime.zig` | MCP 运行时挂载 |
+| `app_terminal_runtime.zig` | 终端会话管理 |
+| `app_terminal_takeover_runtime.zig` | 子终端接管（AlternateScreenOwner） |
 | `input_queue_runtime.zig` | 输入队列处理 |
 | `prompt_history_runtime.zig` | 提示历史管理 |
 | `model_cache_runtime.zig` | 模型缓存 |
@@ -135,6 +143,7 @@ pub const PermissionEngine = struct {
 | `host_stream_provider.zig` | 主机流式提供者 |
 | `responses_protocol.zig` | OpenAI Responses API 协议 |
 | `responses_permission_reviewer.zig` | Responses 权限审查 |
+| `client.zig` | SSE 流解析与用量统计（`parseSseUsage` 读 finish.usage） |
 | `vercel_protocol.zig` | Vercel gateway 协议 (原 gateway_json.zig) |
 | `vercel_model_policy.zig` | Vercel 模型策略 |
 | `vercel_failure_diagnostics.zig` | Vercel 失败诊断 (原 gateway_failure_diagnostics.zig) |
@@ -144,26 +153,38 @@ pub const PermissionEngine = struct {
 Model Context Protocol 完整实现:
 
 ```
-├── mcp_runtime.zig           # MCP 运行时
-├── protocol_negotiation.zig  # 协议协商
-├── streamable_http.zig       # HTTP 流式协议
-├── legacy_sse.zig            # SSE 协议
-├── legacy_http_sse.zig       # HTTP SSE 协议
+├── mcp_runtime.zig            # MCP 运行时
+├── protocol_negotiation.zig   # 协议协商
+├── streamable_http.zig        # HTTP 流式协议
+├── legacy_sse.zig             # SSE 协议
+├── legacy_http_sse.zig        # HTTP SSE 协议
 ├── legacy_streamable_http.zig # 旧版流式 HTTP
-├── stdio_dispatcher.zig      # STDIO 协议
-├── tool_subscription.zig     # 工具订阅
-├── tool_result.zig           # 工具结果处理
-├── mcp_contract.zig          # MCP 契约
-├── mcp_auth.zig              # 认证管理
-├── mcp_auth_store.zig        # 认证存储
-├── mcp_json.zig              # JSON 序列化
-├── json_schema.zig           # JSON Schema
-├── json_schema_resolver.zig  # JSON Schema 解析
-├── access_policy.zig         # 访问策略
-├── startup_admission.zig     # 启动准入
-├── elicitation.zig           # 需求澄清
-├── feature_cache.zig         # 功能缓存
-└── health.zig                # 健康检查
+├── legacy_url_completion.zig  # 旧版 URL 补全
+├── stdio_dispatcher.zig       # STDIO 协议
+├── tool_subscription.zig      # 工具订阅
+├── tool_result.zig            # 工具结果处理
+├── mcp_contract.zig           # MCP 契约
+├── mcp_auth.zig               # 认证管理
+├── mcp_auth_store.zig         # 认证存储
+├── mcp_json.zig               # JSON 序列化
+├── json_schema.zig            # JSON Schema
+├── json_schema_resolver.zig   # JSON Schema 解析
+├── json_schema_pattern.zig    # Schema pattern 处理
+├── json_schema_unicode_letter.zig # Unicode 字母判定
+├── json_number.zig            # JSON 数值解析
+├── access_policy.zig          # 访问策略
+├── startup_admission.zig      # 启动准入
+├── elicitation.zig            # 需求澄清
+├── elicitation_interaction.zig # 需求澄清交互
+├── feature_cache.zig          # 功能缓存
+├── health.zig                 # 健康检查
+├── atomic_value.zig           # 原子值
+├── controlled_lock.zig        # 受控锁
+├── command_provider.zig       # 命令提供者
+├── model_catalog.zig          # MCP 模型目录
+├── mrtr.zig                   # 模型请求追踪
+├── operation_control.zig      # 操作控制
+└── features/                  # 协议特性 (tools/prompts/resources/completion/common)
 ```
 
 ### 5. 工具系统 (src/tools/)
@@ -185,14 +206,32 @@ src/tools/
 
 ```
 src/core/agent/
-├── runtime/        # 运行时
+├── runtime/          # 运行时
+│   ├── orchestrator.zig      # 智能体编排
+│   ├── assistant_stream.zig  # 助手消息流
+│   ├── gateway_step.zig      # gateway 步进
+│   ├── tool_admission.zig    # 工具准入
+│   ├── tool_batch.zig        # 工具批处理
+│   ├── tool_contracts.zig    # 工具契约
+│   ├── tool_presentation.zig # 工具呈现
+│   ├── finalization.zig      # 会话收尾
+│   ├── interruption.zig      # 中断处理
+│   ├── lifecycle.zig         # 生命周期
+│   ├── parallel_execution.zig # 并行执行
+│   ├── prompt_context.zig    # 提示上下文
+│   ├── stop_policy.zig       # 停止策略
+│   ├── telemetry.zig         # 遥测
+│   ├── model_response_recovery.zig # 响应恢复
 │   ├── vision_contracts.zig  # 视觉能力接口
-│   └── ...
-├── elicitation/    # 需求澄清
-│   ├── elicitation.zig
-│   └── elicitation_interaction.zig
-├── operation_control.zig  # 操作控制
-└── mrtr.zig            # 模型请求追踪
+│   └── vision_executor.zig   # 视觉执行
+├── presentation/     # 呈现层 (ansi/block_parse/block_render/inline_render/payload/text_util)
+├── agent_runtime.zig # 智能体运行时
+├── assistant_presentation.zig # 助手呈现
+├── execution_memory.zig # 执行记忆
+├── question_answer.zig / question_prompt.zig # 提问
+├── stream_provider.zig # 流提供者
+├── tool_preparation.zig # 工具准备
+└── worker_runtime.zig # 后台工作
 ```
 
 ### 7. 智能体协议 (src/acp/)
@@ -200,21 +239,32 @@ src/core/agent/
 Agent Client Protocol JSON-RPC 2.0 服务器:
 
 ```
-├── jsonrpc.zig       # JSON-RPC 实现
-└── server.zig        # ACP 服务器
+├── jsonrpc.zig          # JSON-RPC 实现
+├── server.zig           # ACP 服务器
+├── sessions.zig         # 会话管理
+├── types.zig            # 协议类型
+├── prompt.zig           # 提示
+├── mcp_servers.zig      # MCP 服务器接入
+├── prompt_test_controls.zig   # 测试控制
+└── session_test_controls.zig  # 会话测试控制
 ```
 
-### 8. main 合并后新增子系统
+### 8. 最近合并 main 的新增/变化子系统
 
-本次合并 `main` 引入的显著变化:
+本次合并 `main`（upstream 61 个提交）引入的显著变化:
 
-- **认证/登录** (`src/core/auth/`): 新增 `login_flow.zig`、`browser_callback.zig`、`credential_authority.zig`、`oauth_session.zig`、`oauth_transport.zig`、`secret.zig`、`api_key_validator.zig`、`grok_session.zig`、`chatgpt_session.zig`，并重构签入 UI (右对齐订阅签入状态)。
-- **OpenAI Responses API** (`src/gateway/`): 新增 `responses_protocol.zig` 与 `responses_permission_reviewer.zig`；同时 `gateway_json.zig` → `vercel_protocol.zig`、`gateway_failure_diagnostics.zig` → `vercel_failure_diagnostics.zig`。
-- **能力发现** (`src/tools/capabilities/`): 新增 `capability_search.zig` 与 `src/core/shared/lexical_relevance.zig`，支持自然语言能力发现；`skill_search.zig` 用于技能检索。
-- **模型偏好** (`src/core/config/`): 新增 `model_preferences.zig`、`prompt_policy.zig`。
-- **工作区** (`src/core/workspace/`): 新增 `current_branch.zig` 与 `src/core/shared/self_exe.zig`。
-- **网关集合** (`src/core/gateway/`): 新增 `provider_set.zig`；tooling 层 `gateway_schema.zig` → `model_tool_schema.zig`、`tool_advertisement.zig` → `tool_projection.zig`。
-- **macOS 签名公证**: 新增 `scripts/sign-and-notarize-macos.sh`，配套 `scripts/tests/test_macos_signing.py`。
+- **认证/登录** (`src/core/auth/`): `login_flow.zig`、`browser_callback.zig`、`credential_authority.zig`、`oauth_session.zig`、`oauth_transport.zig`、`secret.zig`、`api_key_validator.zig`、`grok_session.zig`、`chatgpt_session.zig`，以及 `provider_catalog.zig`、`credentials.zig`、`oauth.zig`、`js_host_auth.zig`、`chatgpt_oauth.zig`、`grok_oauth.zig`、`auth_transition.zig`、`auth_runtime.zig`；签入 UI 右对齐订阅状态。
+- **内联核心菜单** (`inline-core-menus` 重构): `src/ui/` 删除 `help_screen.zig`、`models_screen.zig`、`resume_screen.zig`、`settings_screen.zig`，help/models/resume/settings 全部改为内联菜单/选择器（`AlternateScreenOwner` 的独占类目随之调整）；模型选择也移入内联 picker（`inline-model-workflow`）。
+- **终端超时与取消**: 终端超时在 shell 侧截断（`terminal-timeout-shell-cutoff`），取消状态在超时时被保留（`preserve-cancellation-at-timeout`），并覆盖超时后代的清理测试。
+- **回答前的工具组收尾** (`finalize-tool-groups-before-answer`): 最终回答流式输出前完成工具组收尾，`src/ui/transcript/tool_group_projection.zig` 相应更新；最终响应流式输出时保留滚动缓冲。
+- **工具结果处理**: 恢复被省略的工具结果后缀（`tool-result-handle-suffix`，如 `File written successfully` 摘要）。
+- **MCP 诊断**: 移出状态栏热路径（`keep-mcp-diagnostics-off-the-status-hot-path`），并缩减原生 MCP 解析器代码体积（`reduce-native-binary-layout`）。
+- **OpenAI Responses API** (`src/gateway/`): `responses_protocol.zig` 与 `responses_permission_reviewer.zig`；`gateway_json.zig` → `vercel_protocol.zig`、`gateway_failure_diagnostics.zig` → `vercel_failure_diagnostics.zig`。
+- **能力发现** (`src/tools/capabilities/`): `capability_search.zig` 与 `src/core/shared/lexical_relevance.zig`，支持自然语言能力发现。
+- **模型偏好** (`src/core/config/`): `model_preferences.zig`、`prompt_policy.zig`。
+- **工作区** (`src/core/workspace/`): `current_branch.zig` 与 `src/core/shared/self_exe.zig`。
+- **网关集合** (`src/core/gateway/`): `provider_set.zig`；tooling 层 `gateway_schema.zig` → `model_tool_schema.zig`、`tool_advertisement.zig` → `tool_projection.zig`。
+- **macOS 签名公证**: `scripts/sign-and-notarize-macos.sh`，配套 `scripts/tests/test_macos_signing.py`。
 
 ---
 
@@ -367,35 +417,50 @@ src/
 ├── builtins/                     # 内置工具
 │   ├── commands.zig
 │   ├── context.zig
-│   ├── gateway.zig
-│   ├── hooks.zig
+│   ├── gateway.zig / gateway/     # gateway 集成 (含 permission_reviewer.zig)
+│   ├── hooks.zig / hooks/
+│   ├── mcp.zig
 │   ├── modes.zig
 │   ├── providers.zig
 │   ├── skills.zig
+│   ├── browser_workspace_tools.zig
 │   └── tools.zig
 ├── core/                         # 核心服务
+│   ├── agent/                    # 智能体
 │   ├── app/                      # 运行时
 │   ├── auth/                     # 认证
+│   ├── background/               # 后台
 │   ├── cli/                      # CLI 表面
 │   ├── config/                   # 配置
 │   ├── execution/                # 执行
-│   ├── gateway/                  # 模型网关
+│   ├── feedback/                 # 反馈
+│   ├── gateway/                  # 模型网关集合
+│   ├── github/                   # GitHub 集成
+│   ├── hooks/                    # 钩子
+│   ├── hosts/                    # 宿主
+│   ├── images/                   # 图像
 │   ├── input/                    # 输入处理
 │   ├── mcp/                      # MCP 支持
+│   ├── modes/                    # 模式
+│   ├── mods/                     # mods
+│   ├── notifications/            # 通知
+│   ├── output/                   # 输出契约
 │   ├── permissions/              # 权限
 │   ├── session/                  # 会话
 │   ├── shared/                   # 共享工具
+│   ├── shell_command/            # shell 命令
 │   ├── skills/                   # 技能
 │   ├── slash_commands/           # 斜杠命令
 │   ├── subagent/                 # 子代理
 │   ├── tasks/                    # 任务
-│   ├── terminal/                 # 终端
+│   ├── terminal/                 # 终端引擎
 │   ├── tooling/                  # 工具框架
 │   ├── upgrade/                  # 升级
 │   └── workspace/                # 工作空间
-├── gateway/                      # 网关实现
+├── acp/                          # ACP JSON-RPC 服务器
+├── gateway/                      # 网关实现 (vercel/codex/grok/responses/client)
 ├── tools/                        # 工具实现
-└── ui/                           # UI 组件
+└── ui/                           # UI 组件 (含 transcript/ 子目录)
 
 tests/
 ├── e2e/                          # E2E 测试
@@ -441,4 +506,4 @@ tests/
 
 ---
 
-*文档生成时间：$(date)*
+*文档生成时间：2025-07-11（合并 upstream main 61 个提交后修订）*

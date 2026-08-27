@@ -128,4 +128,4 @@ DeepSeek 注意事项：
 
 ---
 
-*分析时间：基于 `dev` 分支（已合并 `main`）的代码状态。*
+*分析时间：基于 `dev` 分支（已合并 upstream `main`，merge commit `67932f4`，共 61 个上游提交）的代码状态；2025-07-11 复核——`ProviderId` 枚举、`provider_set.Set`、`parseSseUsage`、`streamProviderFor` 及各参考文件行数均与文中一致。*
