@@ -1,8 +1,211 @@
 # fx
 
-## 0.0.6
+## 0.0.8
 
 <!-- release:start -->
+
+**fx is smaller, simpler, and faster. libfx initialization in Node / browser is over 40× faster; fx binary is 7.49% smaller. fx uses a smaller three-action shell, context compaction is optimized per model, and Enter steers active turns instead of queuing follow-ups.**
+
+### Breaking Changes
+
+- fx now uses a smaller shell tool with 75% fewer actions (3 vs 12), replacing the old terminal tool.
+- Enter now steers active turns instead of queuing follow-ups, and ctrl+enter does the same.
+- The subagent interface now has 67% fewer commands (2 vs 6), with direct delegation replacing the ctrl+x manager.
+- The memory tool has been removed without deleting existing saved memories.
+- createFxAgent() now exposes prompt, checkpoint, and close instead of the old session, model, and config APIs.
+- createFxAgent() now takes apiKey and an optional model directly; Agent configuration through env is no longer accepted.
+- capability_search replaces the retired skill_search and mcp_search_tools.
+- The public --record startup flag has been removed.
+
+### New Features
+
+- Compaction now keeps recent tool exchanges intact, preserves the full transcript, and continues the same turn in a fresh context window.
+- fx can run one-off tasks or continue named agents directly from the conversation.
+- The shell now supports up to 64 live executions.
+- /mcp now opens a terminal browser for servers, tools, resources, prompts, authentication, and project trust.
+- MCP tool images now reach supported models and remain available after resume.
+- JavaScript hosts can now add their own tools, MCP clients, and skills across Node, Bun, and browsers.
+- The libfx package has no runtime dependencies; host-supplied tools and MCP clients may have their own.
+- ACP image prompts now support up to 3.75 MiB per image.
+- /provider, /setup, and /login now open the same column picker for providers, sign-in methods, API keys, and Vercel teams.
+- libfx now provides listModels() for explicit model discovery without creating an Agent.
+- Embedding hosts can use FX_AUTH_MODE=host-managed without reading or writing local provider credentials.
+- --full-access and /permissions full-access replace YOLO in the UI and commands; the old aliases still work.
+- fx ask --json now reports input and output tokens.
+
+- libfx now supports both ESM imports and CommonJS `require()` in Node.
+- Native libfx Agents now run in Next.js 15 and 16 server routes without extra bundler configuration.
+- `getBackendInfo()` now reports available libfx backends and loading errors without creating an Agent.
+- `fx session recover <id>` can recover damaged conversations into a new session while leaving the original intact.
+
+### Improvements
+
+- Native Agent initialization is tens of times faster, dropping from hundreds of milliseconds to single digits.
+- Native streaming no longer waits on the polling bridge.
+- Synthetic native host-tool round trips measured 3.10 ms in Node and 1.56 ms in Bun at p95.
+- In the current benchmark, all 22 measured TUI interactions complete within 15 ms at p95 across 50 samples each.
+- CLI startup now takes about 0.5 ms before terminal initialization.
+- ctrl+o now shows timestamps, complete tool details, errors, and per-turn token usage in one view.
+- Skill and MCP searches now reject weak matches while preserving exact names and technical terms.
+- AI Gateway now uses Exa by default for web searches, with Parallel as the fallback.
+- AI Gateway caching is now enabled automatically for agent conversations.
+- New sessions use shorter 12-character IDs while existing IDs remain resumable.
+- File and model pickers remain available while fx is working, and model changes apply to the next turn.
+- Steering messages now appear in chat immediately and wait only while a tool is running.
+- Codex and Grok model lists refresh in open terminal and ACP sessions without requiring their CLIs.
+- Stable Wasm sources compile once per JavaScript realm while each Agent keeps separate state and memory.
+- MCP servers now connect independently, and optional servers start only when needed.
+- Subagent tasks and replies now appear in chat, with failures and partial results preserved.
+- The /resume picker now reuses cached session summaries instead of rescanning every time.
+- Terminal tabs now show the fx version and workspace folder.
+- libfx now pauses large streams when hosts fall behind instead of losing output.
+- ctrl+c now clears the composer first and cancels active work only when the composer is empty.
+
+- Long saved conversations now resume faster, including repeated `fx -c` continuation.
+- Scoped project instructions now refresh before continued turns, including rules changed since the last tool call.
+
+### Bug Fixes
+
+- Models with native image support no longer receive the redundant vision tool.
+- Terminal fx ask now loads approved MCP servers before the first model request.
+- The footer now shows Fast mode only when it matches the active model.
+- fx now keeps replies in the language of the latest user request.
+- AI Gateway requests can run for up to 30 minutes, and timed-out streams pause instead of retrying automatically.
+- Partial command output and known process status are preserved when output reading fails.
+- Forced shell termination now stops waiting after 6 seconds and reports when termination cannot be confirmed.
+- Tools that fail before execution now show why they did not run.
+- Cancelling an ACP prompt now stops the work instead of leaving it running.
+- Gateway, Codex, and Grok no longer fall back to another credential source when the selected one is unavailable.
+- New sessions remain saved when another fx process is updating session history.
+- Older sessions now upgrade without losing conversation history or tool output.
+- Explicitly requested skills now load completely and show their status before the reply begins.
+- Cancellation feedback now appears immediately after esc, while completed tool results remain intact.
+- Invalid shell requests now explain the argument problem and suggest a correction only when the repair is unambiguous.
+- Recovered responses no longer join text from separate attempts or repeat completed tool calls.
+- Provider selection remains responsive while credentials and models load, and sign-in can resume after logout, cancellation, or credential failures.
+- Large session reads no longer block concurrent saves.
+- Cancelled libfx prompts stop waiting on host tools and cannot affect later turns.
+- Native streaming preserves Unicode split across output chunks and continues after delayed cleanup.
+- Closed libfx Agents now release native threads, notification descriptors, and Wasm instances.
+- Pending MCP authentication no longer blocks a newer reload.
+- ctrl+o history now survives ctrl+l, terminal resizing, reopening, compaction, and resume without missing or duplicate entries.
+- Provider streams and parallel tool calls no longer lose or duplicate text, reasoning, and tool results.
+- Prompt images now survive tool calls and resume without falsely exhausting context.
+
+- Image recovery now uses saved attachments after restart, even if the original files move or change.
+- Missing or corrupt saved images now report an error without discarding the pending request.
+- Manual compaction now refreshes the selected login and keeps the conversation unchanged if sign-in fails.
+- Cancelled tools no longer prevent manual or automatic compaction, including after resume.
+- Long reasoning sessions no longer hit false context limits or leave too little room for compaction.
+- `fx -c` now skips incomplete sessions and reports errors for the selected session instead of opening an older conversation.
+- Missing or incompatible usage data no longer blocks valid conversations from resuming; unavailable historical totals are marked explicitly.
+- Session recovery now handles corrupt usage data and reports unreadable saved state instead of claiming no repair is needed.
+- Suspending fx with `Ctrl+Z` now keeps the session locked, preventing another process from changing it before foregrounding.
+- Failed session writes preserve existing history and pause work when saving cannot be confirmed.
+- Completed turns remain saved after rendering failures, and save failures on exit now return an error.
+- Multiline steering around tool completion no longer crashes fx or loses the submitted message.
+- Web searches no longer fail when the model restarts its streamed reply after a tool call.
+- Failed or interrupted subagents no longer appear as successful empty replies.
+- libfx checkpoints now preserve reasoning and provider tool results, including responses without visible text.
+- Promised Wasm assets now load correctly in Node, and CommonJS deployments retain their native addon.
+- Embedded terminals now clean up after startup failures and cancel pending requests when output fails.
+- Credential recovery guidance now names the selected source and explains how to repair it.
+
+### Security
+
+- Auto mode now reviews the exact pending action and no longer warns on benign work because command text appeared in tool output.
+- Symbolic credential references remain reviewable, while literal values stay masked and blocked.
+- ACP requests must target the active session, and managed child sessions stay private to their parent.
+- MCP resources and prompts enter the composer only after an explicit Insert action.
+- OAuth discovery accepts a single trailing-slash difference while keeping authorization responses exact.
+- Importing libfx does not connect MCP, scan skills, spawn processes, or read files.
+- Command output is escaped before reaching the model or terminal.
+- Host-owned instructions are the complete libfx system context; libfx adds no hidden coding prompt.
+- Browser sign-in reports success only after the credential is saved, and unusable refresh credentials are retired.
+- libfx sends Agent network requests only through the host-provided fetch function.
+- Inherited fx tracing settings no longer create unexpected libfx output or trace files.
+
+- Resuming legacy sessions no longer restores old credential references or sends unfinished requests under unverified credentials.
+- Internal subagent sessions stay out of latest-session selection.
+- Conflicting provider tool records are rejected before execution.
+
+### Ecosystem highlights
+
+- [Cal.com](https://cal.com/docs/mcp-server)
+- [Clerk](https://clerk.com/docs/guides/ai/mcp/clerk-mcp-server#connecting-fx-to-clerks-mcp-server)
+- [Kernel](https://www.kernel.sh/docs/reference/mcp-server/clients/fx)
+- [Knock](https://docs.knock.app/ai/mcp-server#fx)
+- [MongoDB](https://www.mongodb.com/docs/mcp-server/get-started/?ai-client=fx)
+- [Neon](https://neon.com/docs/ai/connect-mcp-clients-to-neon)
+- [Plain](https://www.plain.com/docs/agents/mcp-server#fx)
+- [Prisma](https://www.prisma.io/docs/ai/tools/mcp-server#fx)
+- [Sentry](https://mcp.sentry.dev/?ide=fx)
+- [Stagehand](https://docs.stagehand.dev/v4/integrations/fx)
+- [Supabase](https://supabase.com/docs/guides/ai-tools/mcp)
+- [Upstash](https://upstash.com/docs/agent-resources/clients#fx)
+
+<!-- release:end -->
+
+## 0.0.7
+
+**MCP is safer, easier to manage and more compatible; project servers require explicit trust, `fx mcp` is now a top-level command, `Enter` steers active turns and fx uses eight fewer tools to preserve context.**
+
+### Breaking Changes
+
+- **Model selection**: `/model` now handles the full selection flow, from quick choices to the complete catalog.
+- **Fewer filesystem tools**: fx now advertises eight fewer tools for better accuracy and more context, with `terminal` handling core filesystem operations.
+
+### New Features
+
+- **Active-turn steering**: While fx is working, `Enter` steers the active turn at the next safe model boundary. If a tool is running, fx waits for it to finish; `Escape` interrupts the active work and applies the update as soon as the turn settles.
+- **Collapsed tool calls**: `/settings` now includes `Collapse tool calls`, which shows one summary per tool-call group in the main transcript. Individual calls remain available in the full transcript with `Ctrl+O`.
+- **Project MCP configuration**: Workspaces can now define project MCP servers in `.mcp.json` alongside profile servers.
+- **Top-level MCP management**: `fx mcp` is now a top-level command with `add`, `list`, `path`, `remove`, `auth`, `logout`, and `trust`.
+- **Capability discovery**: fx can now search installed skills and configured MCP tools together from a natural-language request, then load or select the exact match before use.
+- **Passive MCP listings**: `fx mcp list` reports configuration and saved authentication without connecting to servers. Add `--connect` for live discovery and health checks.
+- **Structured final output**: In `fx ask --json`, `output` contains all assistant Markdown and `final_output` contains only a completed final response. Interrupted, failed, and background turns return an empty `final_output`.
+- **ACP session discovery**: ACP `session/list` now lists sessions across workspaces when `cwd` is omitted, includes saved titles, and paginates results in groups of 100.
+
+### Improvements
+
+- **Transcript visibility**: Menus now open inline, so the transcript stays visible while you browse.
+- **Focused menus**: Menus now use category, scope, and provider filters to show more relevant options.
+- **Usage visibility**: Usage data now loads without blocking the interface and tracks token and request totals without double counting.
+- **MCP diagnostics**: `fx status` and `fx doctor` now report configured servers and project configuration errors without starting servers or loading credentials.
+- **MCP profile compatibility**: `~/.fx/mcp.json` now accepts `mcpServers` as an alias for `mcp`, while every write uses `mcp`.
+- **Live turn feedback**: Submitted prompts, turn progress, elapsed time, and token usage now stay visible throughout the turn.
+- **Smoother response streaming**: Assistant output now appears in complete blocks instead of character by character.
+- **Code blocks**: Code blocks now use solid horizontal rules instead of side rails, keeping language labels and copied source clean.
+- **Subscription sign-in**: Sign-in stays clear and usable on compact terminals, while manual code entry appears only when needed.
+- **Automatic reviews**: Automatic permission reviews now allow more time before reporting that review is unavailable.
+- **System prompt overrides**: Command help now documents temporary system-prompt replacement while keeping tool, skill, project, and runtime context.
+
+### Bug Fixes
+
+- **Transcript stability**: Streaming responses no longer move scrollback or rewrite completed output.
+- **Environment compatibility**: Interactive input now works correctly on WSL, and browser-hosted fx stops unsupported network work instead of retrying it.
+- **Retry recovery**: Automatic retries now show progress, clear stale state, and stop silent Gateway attempts.
+- **Terminal cleanup**: Timed-out and cancelled commands stop cleanly, keep accurate outcomes after resume, and avoid unsafe retries when completion cannot be confirmed.
+- **Terminal recovery**: Sessions recover from host shutdown, accept input without a helper restart, and return control when the turn ends.
+- **Saved tool output**: Saved results remain readable when a generated handle omits its file suffix.
+- **MCP reliability**: MCP servers now start, stop, reconnect, and report errors more consistently across modern and legacy implementations.
+- **Subagents and approvals**: Subagents keep their reasoning settings, and visible child approvals continue receiving input while the view refreshes.
+- **ACP responses**: ACP clients receive clean Markdown, and resumed responses no longer repeat text already delivered.
+- **Undo safety**: `/undo` now keeps the original file intact when a restore cannot be completed and refuses attempts redirected through a new symlink.
+
+### Security
+
+- **Signed macOS releases**: Stable macOS releases are now signed and notarized before packaging.
+- **Project MCP protections**: Project servers and environment values remain inactive until approval, tool calls are checked again before reaching a server, and ambiguous configuration writes are refused.
+- **MCP credentials**: Valid credentials remain usable across non-expiring tokens and macOS accounts without a default Keychain, while malformed or rejected credentials are reported correctly.
+
+### Ecosystem highlights
+
+- [Notion](https://developers.notion.com/guides/mcp/overview)
+- [Exa](https://exa.ai/mcp)
+- [Hugging Face](https://huggingface.co/docs/hub/agents-mcp)
+
+## 0.0.6
 
 **New Gateway sessions use Kimi K3 with Fast mode, foreground commands require timeouts, auto mode reviews exact pending actions, and the macOS arm64 binary is 0.3% smaller (6.12 MiB vs 6.13 MiB).**
 
@@ -55,8 +258,6 @@
 - **Sensitive command output**: Command output flagged as sensitive is not saved with the session, including secrets split across output chunks or oversized lines.
 - **OAuth callback validation**: OAuth authorization denials and successes apply only when the callback state matches the active sign-in attempt, and Grok browser callbacks accept only the expected xAI origin.
 - **MCP issuer validation**: MCP sign-in stops before exchanging a token or saving credentials when the authorization response comes from a different issuer than the server advertised.
-
-<!-- release:end -->
 
 ## 0.0.5
 

@@ -272,14 +272,20 @@ fn appendStateChecks(checks: *std.ArrayList(Check), alloc: Allocator, workspace_
         try appendSessionDiagnosticsTruncatedCheck(checks, alloc, inspection.inspected_count);
     }
 
-    if (try store.readStateSummary(alloc)) |summary_value| {
-        var summary = summary_value;
-        defer summary.deinit(alloc);
-        try appendSessionsCountCheck(checks, alloc, summary.count, summary.latest_id orelse "");
+    var summaries = store.list(alloc) catch {
+        try appendSessionsCountUnavailableCheck(checks, alloc);
         return;
+    };
+    defer {
+        for (summaries.items) |*summary| summary.deinit(alloc);
+        summaries.deinit(alloc);
     }
-
-    try appendSessionsCountUnavailableCheck(checks, alloc);
+    try appendSessionsCountCheck(
+        checks,
+        alloc,
+        summaries.items.len,
+        if (summaries.items.len > 0) summaries.items[0].id else "",
+    );
 }
 
 fn appendSessionDiagnosticsTruncatedCheck(
@@ -550,16 +556,39 @@ fn appendMcpConfigCheck(
     alloc: Allocator,
     diagnostic: mcp_contract.ProfileConfigDiagnostic,
 ) !void {
-    const err = switch (diagnostic) {
+    switch (diagnostic) {
         .clear => return,
-        .failed => |value| value,
-    };
-    const detail = try std.fmt.allocPrint(
-        alloc,
-        "failed to load ~/.fx/mcp.json: {s}",
-        .{@errorName(err)},
-    );
-    try appendCheckOwned(checks, alloc, "mcp_config", .fail, detail);
+        .warning => |warning| {
+            var out: std.Io.Writer.Allocating = .init(alloc);
+            defer out.deinit();
+            try out.writer.print(
+                "~/.fx/mcp.json warning: {s}",
+                .{@tagName(warning.cause)},
+            );
+            if (warning.key()) |key| try out.writer.print(" key={s}", .{key});
+            try out.writer.print(
+                " additional_matches={d}",
+                .{warning.additional_matches},
+            );
+            try appendCheckOwned(
+                checks,
+                alloc,
+                "mcp_config",
+                .warn,
+                try out.toOwnedSlice(),
+            );
+            return;
+        },
+        .failed => |err| {
+            const detail = try std.fmt.allocPrint(
+                alloc,
+                "failed to load ~/.fx/mcp.json: {s}",
+                .{@errorName(err)},
+            );
+            try appendCheckOwned(checks, alloc, "mcp_config", .fail, detail);
+            return;
+        },
+    }
 }
 
 fn formatConfigPresence(alloc: Allocator, user_exists: bool, repo_exists: bool) ![]u8 {
@@ -658,7 +687,7 @@ fn permissionModeLabel(mode: types.PermissionMode) []const u8 {
     return switch (mode) {
         .ask => "ask",
         .auto => "auto",
-        .yolo => "yolo",
+        .yolo => "full access",
     };
 }
 
