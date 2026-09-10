@@ -77,14 +77,14 @@ DeepSeek 注意事项：
 
 **1. 核心协议模块（新增，~400-600 LOC）** `src/gateway/chat_completions_protocol.zig`
 - 请求写器：`RequestData` → OpenAI `{"model","messages":[...],"tools":[...嵌套...],"tool_choice":...,"stream":true}`（等价于代理 `do_POST` 逻辑，含消息/工具/`tool_choice`/图片映射）。
-- SSE reducer：把 OpenAI chunk（`choices[].delta` 的 `content`/`tool_calls`/`reasoning_content`/`finish_reason` + `usage`）组装成 fx 期望的 content/tool/reasoning 回调（等价于代理 `ChatToAISDK` 反向）。参考 `responses_protocol.zig`（787 行）的 `Reducer` 骨架。
+- SSE reducer：把 OpenAI chunk（`choices[].delta` 的 `content`/`tool_calls`/`reasoning_content`/`finish_reason` + `usage`）组装成 fx 期望的 content/tool/reasoning 回调（等价于代理 `ChatToAISDK` 反向）。参考 `responses_protocol.zig`（2793 行）的 `Reducer` 骨架。
 - billing：`usage.prompt_tokens/completion_tokens` → fx `ProviderBilling`。
 
 **2. Provider 封装（新增，~250-400 LOC）** `src/gateway/openai_completions.zig`
-- `agent_stream_provider` / `buildRequest` / `streamCompletion` / 模型校验 / 各种上限常量 / 可配置 endpoint。参考 `openai_codex.zig`（887 行）。
+- `agent_stream_provider` / `buildRequest` / `streamCompletion` / 模型校验 / 各种上限常量 / 可配置 endpoint。参考 `openai_codex.zig`（921 行）。
 
-**3. 模型目录（新增，~150-250 LOC）** `openai_completions_models.zig`（参考 `openai_codex_models.zig`，326 行）
-**4. 权限审查（新增，~60-90 LOC）** `openai_completions_permission_reviewer.zig`
+**3. 模型目录（新增，~150-250 LOC）** `openai_completions_models.zig`（参考 `openai_codex_models.zig`，378 行）
+**4. 权限审查（新增，~60-90 LOC）** `openai_completions_permission_reviewer.zig`（参考 `openai_codex_permission_reviewer.zig`，84 行）
 
 **5. 接线 / 配置（改 ~200-350 LOC，跨 ~10 文件）**
 - `model_provider.zig`：`ProviderId` 加 `.openai`、`parse`、`authorizesCredential`
@@ -105,13 +105,16 @@ DeepSeek 注意事项：
 
 | 文件 | 行数 |
 |---|---|
-| `src/gateway/responses_protocol.zig`（协议参考） | 787 |
-| `src/gateway/openai_codex.zig`（wrapper 参考） | 887 |
-| `src/gateway/openai_codex_models.zig` | 326 |
-| `src/gateway/openai_codex_permission_reviewer.zig` | 83 |
+| `src/gateway/responses_protocol.zig`（协议参考） | 2793 |
+| `src/gateway/openai_codex.zig`（wrapper 参考） | 921 |
+| `src/gateway/openai_codex_models.zig` | 378 |
+| `src/gateway/openai_codex_permission_reviewer.zig` | 84 |
 | `src/core/gateway/provider_set.zig` | 165 |
 | `src/builtins/providers.zig` | 29 |
-| `src/core/config/model_provider.zig` | 49 |
+| `src/core/config/model_provider.zig` | 50 |
+
+`src/gateway/client.zig`（8336 行）与 `src/acp/server.zig`（2993 行）是最大的接线点，
+新增 provider 时这两处的 SSE 解析与 `streamProviderFor` 分支需要一并复核。
 
 ---
 
@@ -128,4 +131,4 @@ DeepSeek 注意事项：
 
 ---
 
-*分析时间：基于 `dev` 分支（已合并 upstream `main`，merge commit `67932f4`，共 61 个上游提交）的代码状态；2025-07-11 复核——`ProviderId` 枚举、`provider_set.Set`、`parseSseUsage`、`streamProviderFor` 及各参考文件行数均与文中一致。*
+*分析时间：基于 `dev` 分支（已合并 upstream `main`，版本 `0.0.6` → `0.0.8`，共 984 个上游提交）的代码状态；2026-08-27 复核——`ProviderId` 枚举仍为 `gateway`/`codex`/`grok` 三个、`provider_set.Set` 仍为 165 行、`parseSseUsage`（`src/gateway/client.zig`）仍读 `finish.usage.{inputTokens,outputTokens}.total`、`streamProviderFor`（`src/acp/server.zig`）仍是唯一 provider 选择入口，各参考文件行数已按当前代码更新。*

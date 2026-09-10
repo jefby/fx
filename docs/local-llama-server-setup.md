@@ -25,7 +25,7 @@ fx 的 gateway provider 与 llama-server 的协议有多处不兼容，**无法�
 |---|--------|--------------|------------------|-----------|
 | 1 | 对话字段 | `{"prompt": [...]}` | `{"messages": [...]}` | 字段改名 |
 | 2 | 工具定义 | 扁平 `{"type":"function","name":...}` | 嵌套 `{"type":"function","function":{...}}` | 请求转嵌套 |
-| 3 | 内置工具 | 会发 `type:"provider"` 型工具（联网搜索等） | 不认识，直接 400 | 过滤掉 |
+| 3 | 内置工具 | 会发 `type:"provider"` 型工具（`gateway.exa_search` / `gateway.perplexity_search` / `gateway.parallel_search`） | 不认识，直接 400 | 过滤掉 |
 | 4 | 工具 schema | 全部缺 `parameters` 字段 | 缺失时约束文法失效 → 模型生成空 `<tool_call>` → 500 | 自动补空对象 schema |
 | 5 | 工具结果回传 | assistant 带 `{type:"tool-call"}` 部件、tool 角色带 `{type:"tool-result"}` 部件 | 标准 `tool_calls` 数组 + 纯文本 content | 双向消息转换 |
 | 6 | 流式协议 | **Vercel AI SDK v5 私有流协议**（`start`/`start-step`/`text-start`/`text-delta`/`tool-call`/`finish-step`/`finish` ...），且总是按 SSE 解析 | 标准 OpenAI chunk 流 | 完整流式转换器 |
@@ -65,9 +65,7 @@ command -v fx    # ~/.local/bin/fx
 
 ## 四、文件清单
 
-| 文件 | 作用 |
-|------|------|
-本仓库 `local-scripts/` 目录下有两份拷贝（`start_fx_local.sh` 会自动在同目录找代理脚本，
+本仓库 `local-scripts/` 目录下有两个文件（`start_fx_local.sh` 会自动在同目录找代理脚本，
 拷到任何机器都能直接用）：
 
 | 文件 | 作用 |
@@ -99,8 +97,10 @@ cp local-scripts/* ~/scripts/    # 或放任意目录, 保持两个文件同目�
 ```
 [OK] 适配代理已启动 :9921 -> :8080 (日志 /tmp/fx-proxy.log)
 [OK] fx 本地模式: model=Ornith-9b
-𝒇x v0.4.5 · Run /help for commands
+𝒇x v0.0.8 · Run /help for commands
 ```
+
+> 版本号仅作示例，以本仓库 `src/main.zig` 的 `pub const version` 为准（当前为 `0.0.8`）。
 
 ## 六、故障排查
 
@@ -122,7 +122,11 @@ FX_TRACE=1 FX_TRACE_STDERR=1 fx ask "hi"   # fx 详细 trace
 
 ## 七、已知限制
 
-- Ornith-1.5-9B 面对 fx 的长 system prompt + 25 个工具时偶尔生成畸形 tool_call，
+- Ornith-1.5-9B 面对 fx 的长 system prompt + 15 个默认广播工具时偶尔生成畸形 tool_call，
   小提示词下工具调用稳定——属模型能力边界，非链路问题
-- fx 的 `provider` 型内置工具（联网搜索等）本地不可用，已由代理过滤
+- fx 的内置工具集会随上游演进：`0.0.7` 删除 8 个文件系统工具，`0.0.8` 移除 `memory`
+  工具、用只有 3 个 action（`run`/`interact`/`stop`）的 `shell` 取代 `terminal`，
+  默认广播的 15 个工具见 `src/builtins/tools.zig` 的 `advertisement_order`；
+  代理按 `type:"function"` 通用转换，不需要随工具增删改代码
+- fx 的 `provider` 型内置工具（`gateway.exa_search` 等联网搜索）本地不可用，已由代理过滤
 - 上下文受显存限制（160K 配置下余量约 1.3GB），超长任务注意 OOM
